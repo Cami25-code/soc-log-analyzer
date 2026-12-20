@@ -25,6 +25,7 @@ def test_sample_expected_alerts():
     assert got == [
         ("SUCCESS_AFTER_FAILURES", "CRITICAL", "192.0.2.77", 8),
         ("SSH_BRUTE_FORCE", "HIGH", "203.0.113.45", 60),
+        ("PORT_SCAN", "HIGH", "203.0.113.99", 60),
         ("USER_ENUMERATION", "HIGH", "198.51.100.23", 25),
         ("OFF_HOURS_LOGIN", "MEDIUM", "192.0.2.10", 1),
         ("SSH_BRUTE_FORCE", "MEDIUM", "192.0.2.77", 8),

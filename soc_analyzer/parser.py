@@ -35,6 +35,13 @@ _PAM_FAILURE = re.compile(r"^pam_unix\((?P<svc>sudo|su)(?:-l)?:auth\): authentic
 _RUSER = re.compile(r"\bruser=(?P<v>\S*)")
 _USER = re.compile(r"\buser=(?P<v>\S+)")
 
+# Pare-feu (UFW, ou iptables avec un préfixe LOG contenant DROP / REJECT).
+_FW_MARK = re.compile(r"UFW BLOCK|DROP|REJECT|Dropped|Denied", re.IGNORECASE)
+_FW_SRC = re.compile(r"\bSRC=(?P<v>\S+)")
+_FW_DST = re.compile(r"\bDST=(?P<v>\S+)")
+_FW_PROTO = re.compile(r"\bPROTO=(?P<v>\S+)")
+_FW_DPT = re.compile(r"\bDPT=(?P<v>\d+)")
+
 # Si l'horodatage « recule » de plus de 6 mois, on est passé au 1er janvier.
 _YEAR_ROLLOVER_GAP = timedelta(days=180)
 
@@ -113,6 +120,19 @@ def parse_line(line: str, year: int) -> Event | None:
             who = (ruser["v"] if ruser and ruser["v"] else None) or (user["v"] if user else None)
             kind = EventType.SUDO_AUTH_FAILURE if pam["svc"] == "sudo" else EventType.SU_AUTH_FAILURE
             return Event(type=kind, user=who, **common)
+
+    if service == "kernel" and _FW_MARK.search(message):
+        src, dpt = _FW_SRC.search(message), _FW_DPT.search(message)
+        if src and dpt:  # les paquets ICMP n'ont pas de port : ignorés (comptés « skipped »)
+            dst, proto = _FW_DST.search(message), _FW_PROTO.search(message)
+            return Event(
+                type=EventType.FIREWALL_BLOCK,
+                src_ip=src["v"],
+                dst_ip=dst["v"] if dst else None,
+                dst_port=int(dpt["v"]),
+                protocol=proto["v"] if proto else None,
+                **common,
+            )
     return None
 
 

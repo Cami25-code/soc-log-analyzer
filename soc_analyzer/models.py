@@ -21,6 +21,7 @@ class EventType(str, Enum):
     SSH_ACCEPTED = "ssh_accepted"
     SUDO_AUTH_FAILURE = "sudo_auth_failure"
     SU_AUTH_FAILURE = "su_auth_failure"
+    FIREWALL_BLOCK = "firewall_block"
 
 
 class Severity(IntEnum):
@@ -44,6 +45,9 @@ class Event:
     method: str | None = None  # password, publickey...
     invalid_user: bool = False  # le compte n'existe pas sur la machine
     raw: str = ""  # ligne d'origine, conservée comme preuve
+    dst_ip: str | None = None  # pare-feu : machine visée
+    dst_port: int | None = None  # pare-feu : port visé
+    protocol: str | None = None  # pare-feu : TCP / UDP
 
 
 @dataclass

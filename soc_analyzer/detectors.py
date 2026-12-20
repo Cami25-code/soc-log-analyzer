@@ -47,6 +47,10 @@ class Thresholds:
     # OFF_HOURS_LOGIN : connexion réussie entre 22h (inclus) et 6h (exclu)
     off_hours_start: int = 22
     off_hours_end: int = 6
+    # PORT_SCAN : N ports DISTINCTS bloqués par le pare-feu depuis une même IP
+    portscan_ports: int = 10
+    portscan_window: timedelta = timedelta(minutes=1)
+    portscan_high: int = 50
 
 
 def _evidence(events: Iterable[Event]) -> list[str]:
@@ -249,6 +253,36 @@ def detect_privilege_escalation(events: list[Event], t: Thresholds) -> list[Aler
     return alerts
 
 
+def detect_port_scan(events: list[Event], t: Thresholds) -> list[Alert]:
+    """Une même IP sonde de nombreux ports distincts (reconnaissance de type nmap).
+
+    On compte les ports DISTINCTS : 15 essais sur le seul port 23 sont un robot
+    qui insiste (bruit), pas un scan. Analogie : essayer les portes de tout
+    l'immeuble, pas sonner 15 fois à la même.
+    """
+    blocks = [e for e in events if e.type is EventType.FIREWALL_BLOCK and e.dst_port is not None]
+    alerts = []
+    for ip, ip_events in _group_by(blocks, lambda e: e.src_ip).items():
+        hit = lambda w: len({e.dst_port for e in w}) >= t.portscan_ports  # noqa: E731
+        for burst in _bursts(ip_events, t.portscan_window, hit):
+            ports = sorted({e.dst_port for e in burst})
+            targets = sorted({e.dst_ip for e in burst if e.dst_ip})
+            alerts.append(
+                Alert(
+                    rule="PORT_SCAN",
+                    severity=Severity.HIGH if len(ports) >= t.portscan_high else Severity.MEDIUM,
+                    description=f"{len(ports)} distinct ports probed from {ip}",
+                    first_seen=burst[0].timestamp,
+                    last_seen=burst[-1].timestamp,
+                    count=len(ports),
+                    src_ip=ip,
+                    details={"distinct_ports": len(ports), "sample_ports": ports[:10], "targets": targets[:5]},
+                    evidence=_evidence(burst),
+                )
+            )
+    return alerts
+
+
 def analyze(events: Iterable[Event], thresholds: Thresholds | None = None) -> list[Alert]:
     """Applique toutes les règles ; alertes triées de la plus grave à la moins grave."""
     t = thresholds or Thresholds()
@@ -259,6 +293,7 @@ def analyze(events: Iterable[Event], thresholds: Thresholds | None = None) -> li
         *detect_success_after_failures(ordered, t),
         *detect_off_hours_login(ordered, t),
         *detect_privilege_escalation(ordered, t),
+        *detect_port_scan(ordered, t),
     ]
     alerts.sort(key=lambda a: (-int(a.severity), a.first_seen))
     return alerts

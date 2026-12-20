@@ -1,6 +1,6 @@
 # SOC Log Analyzer
 
-Detects suspicious activity in Linux authentication logs (`auth.log` / `secure`).
+Detects suspicious activity in Linux authentication logs (`auth.log` / `secure`) and firewall logs (UFW / iptables in `kern.log`).
 Work in progress: step 1 = detection engine + CLI. API, PostgreSQL storage and dashboard come next.
 
 ## Detection rules
@@ -12,6 +12,7 @@ Work in progress: step 1 = detection engine + CLI. API, PostgreSQL storage and d
 | `SUCCESS_AFTER_FAILURES` | successful login after 5+ failures in 10 min | CRITICAL |
 | `OFF_HOURS_LOGIN` | successful login between 22:00 and 06:00 | MEDIUM |
 | `PRIVILEGE_ESCALATION_ATTEMPT` | 3 failed sudo/su in 5 min | MEDIUM / HIGH (>=6) |
+| `PORT_SCAN` | 10 distinct ports blocked by the firewall (UFW/iptables) from one IP in 1 min | MEDIUM / HIGH (>=50) |
 
 Thresholds live in `Thresholds` (`soc_analyzer/detectors.py`).
 
@@ -43,4 +44,4 @@ The sample log is **synthetic** (fixed seed) and uses RFC 5737 documentation IPs
 
 ## Roadmap
 
-Port-scan detection (firewall logs), PostgreSQL storage, FastAPI endpoints, dashboard, Docker.
+PostgreSQL storage, FastAPI endpoints, dashboard, Docker.
