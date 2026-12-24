@@ -12,6 +12,7 @@ from soc_analyzer.api.service import run_analysis
 from soc_analyzer.db import get_db
 from soc_analyzer.models import Severity
 from soc_analyzer.orm import AlertRow, AnalysisRow
+from soc_analyzer.sample import generate_sample_log
 
 router = APIRouter(prefix="/api")
 
@@ -56,6 +57,13 @@ def create_analysis(
     text = data.decode("utf-8", errors="replace")
     row = run_analysis(db, text, file.filename or "upload.log", year or date.today().year)
     return detail_out(row)
+
+
+@router.post("/analyses/sample", response_model=AnalysisDetail, status_code=201)
+def create_sample_analysis(db: Session = Depends(get_db)):
+    """Analyse le log synthétique intégré : une démo sans avoir de fichier sous la main."""
+    text = "\n".join(generate_sample_log()) + "\n"
+    return detail_out(run_analysis(db, text, "sample_auth.log (synthetic)", 2026))
 
 
 @router.get("/analyses", response_model=List[AnalysisOut])

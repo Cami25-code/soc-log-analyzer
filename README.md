@@ -4,7 +4,7 @@
 
 Detects suspicious activity in Linux authentication logs (`auth.log` / `secure`) and firewall logs (UFW / iptables in `kern.log`), stores the results in PostgreSQL and exposes them through a REST API.
 
-Work in progress: detection engine, CLI, storage and API are done. Dashboard comes next.
+Work in progress: detection engine, CLI, storage, API and dashboard are done.
 
 ## Detection rules
 
@@ -43,7 +43,7 @@ curl -F "file=@sample_auth.log" "http://localhost:8001/api/analyses?year=2026"
 curl http://localhost:8001/api/stats
 ```
 
-Interactive docs: <http://localhost:8001/docs>. Without Docker, the API uses SQLite by default; set `DATABASE_URL` to use PostgreSQL:
+Dashboard: <http://localhost:8001/> (select *Run built-in sample* for a demo). Interactive API docs: <http://localhost:8001/docs>. Without Docker, the API uses SQLite by default; set `DATABASE_URL` to use PostgreSQL:
 
 ```bash
 uvicorn soc_analyzer.api.app:app --reload
@@ -52,6 +52,7 @@ uvicorn soc_analyzer.api.app:app --reload
 | Method | Endpoint | Description |
 |---|---|---|
 | POST | `/api/analyses?year=` | Upload a log file (multipart `file`), analyze it, store the alerts |
+| POST | `/api/analyses/sample` | Analyze the built-in synthetic log (demo, no file needed) |
 | GET | `/api/analyses` | List analyses (`limit`, `offset`), newest first |
 | GET | `/api/analyses/{id}` | One analysis with its alerts, most severe first |
 | DELETE | `/api/analyses/{id}` | Delete an analysis and its alerts |
@@ -73,10 +74,11 @@ The sample log is **synthetic** (fixed seed) and uses RFC 5737 documentation IPs
 ## Security and limitations
 
 - **No authentication yet**: do not expose the API publicly as is. Planned: API key or JWT.
+- The dashboard shows log evidence as text only (no `innerHTML`, enforced by a test) under a strict Content-Security-Policy.
 - Uploads are limited to 10 MB and decoded as UTF-8 with replacement characters.
 - Single-host logs, fixed thresholds (no baselining), no GeoIP / threat-intel enrichment.
 - Tables are created at startup (`create_all`); no migrations (Alembic) yet.
 
 ## Roadmap
 
-Dashboard, authentication, Alembic migrations, final bilingual README.
+Authentication, Alembic migrations, final bilingual README.
